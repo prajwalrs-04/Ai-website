@@ -23,6 +23,16 @@
       ],
       "image_url": "",
       "date": "2025-11-07T17:16:57.168441"
+    },
+    {
+      "id": 3,
+      "title": "aa",
+      "description": "aa",
+      "tags": [
+        "aa"
+      ],
+      "image_url": "",
+      "date": "2025-11-08T00:52:43.972539"
     }
   ],
   "blog_posts": [],
@@ -45,7 +55,7 @@
   ],
   "applications": [],
   "analytics": {
-    "visits": 14,
+    "visits": 20,
     "contact_submissions": 0,
     "job_applications": 0
   }

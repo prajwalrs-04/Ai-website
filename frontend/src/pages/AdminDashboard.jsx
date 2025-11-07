@@ -29,6 +29,18 @@ export default function AdminDashboard({ setIsAdmin }){
   const [resumeFilter, setResumeFilter] = useState({minScore: 0, skills: '', experience: ''})
 
   useEffect(() => {
+    // If a token is stored from a previous login, attach it to API and load data
+    try {
+      const savedToken = window.localStorage.getItem('admin_token')
+      if (savedToken) {
+        api.defaults.headers.common['X-Admin-Token'] = savedToken
+        setAuthenticated(true)
+        setIsAdmin(true)
+        loadDashboardData()
+        return
+      }
+    } catch (e) {}
+
     api.get('/admin/check').then(r => {
       if (r.data.authenticated) {
         setAuthenticated(true)
@@ -57,6 +69,13 @@ export default function AdminDashboard({ setIsAdmin }){
         if (r.data.ok) {
           setAuthenticated(true)
           setIsAdmin(true)
+          // If server returned a token, store it and attach to axios for subsequent calls
+          if (r.data.token) {
+            try {
+              window.localStorage.setItem('admin_token', r.data.token)
+            } catch (e) {}
+            api.defaults.headers.common['X-Admin-Token'] = r.data.token
+          }
           loadDashboardData()
         }
       })
@@ -64,6 +83,17 @@ export default function AdminDashboard({ setIsAdmin }){
         setError('Invalid credentials')
       })
       .finally(() => setLoading(false))
+  }
+
+  const handleLogoutAction = () => {
+    // Remove stored token and header, tell backend to logout
+    const token = window.localStorage.getItem('admin_token')
+    api.post('/admin/logout', {}, { headers: token ? { 'X-Admin-Token': token } : {} }).catch(() => {})
+    delete api.defaults.headers.common['X-Admin-Token']
+    try { window.localStorage.removeItem('admin_token') } catch (e) {}
+    setAuthenticated(false)
+    setIsAdmin(false)
+    setActiveTab('analytics')
   }
 
   const addProject = () => {
@@ -74,7 +104,11 @@ export default function AdminDashboard({ setIsAdmin }){
         loadDashboardData()
         alert('Project added!')
       })
-      .catch(err => alert('Error: ' + err.message))
+      .catch(err => {
+        console.error('Error adding project:', err)
+        const errorMsg = err.response?.data?.error || err.message || 'Unknown error'
+        alert('Error adding project: ' + errorMsg)
+      })
   }
 
   const addBlog = () => {
@@ -84,7 +118,11 @@ export default function AdminDashboard({ setIsAdmin }){
         loadDashboardData()
         alert('Blog post added!')
       })
-      .catch(err => alert('Error: ' + err.message))
+      .catch(err => {
+        console.error('Error adding blog:', err)
+        const errorMsg = err.response?.data?.error || err.message || 'Unknown error'
+        alert('Error adding blog: ' + errorMsg)
+      })
   }
 
   const addTestimonial = () => {
@@ -94,7 +132,11 @@ export default function AdminDashboard({ setIsAdmin }){
         loadDashboardData()
         alert('Testimonial added!')
       })
-      .catch(err => alert('Error: ' + err.message))
+      .catch(err => {
+        console.error('Error adding testimonial:', err)
+        const errorMsg = err.response?.data?.error || err.message || 'Unknown error'
+        alert('Error adding testimonial: ' + errorMsg)
+      })
   }
 
   const addJob = () => {
@@ -105,7 +147,11 @@ export default function AdminDashboard({ setIsAdmin }){
         loadDashboardData()
         alert('Job posted!')
       })
-      .catch(err => alert('Error: ' + err.message))
+      .catch(err => {
+        console.error('Error adding job:', err)
+        const errorMsg = err.response?.data?.error || err.message || 'Unknown error'
+        alert('Error adding job: ' + errorMsg)
+      })
   }
 
   const analyzeResume = (appId) => {

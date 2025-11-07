@@ -8,6 +8,8 @@ import re
 
 app = Flask(__name__)
 app.secret_key = secrets.token_hex(16)
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'  # Changed from 'None' to 'Lax' for local development
+app.config['SESSION_COOKIE_HTTPONLY'] = True
 CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173"])
 
 DATA_FILE = os.path.join(os.path.dirname(__file__), "data.json")
@@ -15,6 +17,8 @@ DATA_FILE = os.path.join(os.path.dirname(__file__), "data.json")
 # Admin credentials (simple - in production use proper auth)
 ADMIN_USERNAME = "admin"
 ADMIN_PASSWORD = "admin123"
+# Simple token store to support header-based admin auth (avoids cookie/SameSite issues)
+ADMIN_TOKENS = set()
 
 # Load/save data
 def load_data():
@@ -100,14 +104,48 @@ def admin_login():
     username = data.get("username")
     password = data.get("password")
     
+    # Debug: show raw values (repr) to detect whitespace or formatting issues
+    print(f"Login attempt - Username(repr): {repr(username)}, Password(repr): {repr(password)}")
+    print(f"Expected - Username(repr): {repr(ADMIN_USERNAME)}, Password(repr): {repr(ADMIN_PASSWORD)}")
+    
     if username == ADMIN_USERNAME and password == ADMIN_PASSWORD:
+        # Create a short-lived admin token and return it to the client so the client
+        # can include it in subsequent requests via the X-Admin-Token header. This
+        # avoids relying on cookies/SameSite during local development.
+        token = secrets.token_hex(16)
+        ADMIN_TOKENS.add(token)
         session["admin"] = True
-        return jsonify({"ok": True, "message": "Login successful"})
+        print("Login successful! token=", token)
+        return jsonify({"ok": True, "message": "Login successful", "token": token})
+
+    print("Login failed - credentials don't match")
     return jsonify({"ok": False, "error": "Invalid credentials"}), 401
+
+
+def is_admin_authorized(req=None):
+    """Return True if the request is authorized as admin.
+
+    Checks session (for cookie-based auth) OR the X-Admin-Token header (for token-based).
+    """
+    # prefer explicit request param
+    check_req = req or request
+    # check session
+    if session.get("admin"):
+        return True
+    # check header token
+    header_token = check_req.headers.get("X-Admin-Token")
+    if header_token and header_token in ADMIN_TOKENS:
+        return True
+    return False
 
 @app.route("/api/admin/logout", methods=["POST"])
 def admin_logout():
+    # Remove session flag
     session.pop("admin", None)
+    # Also remove token if provided via header
+    header_token = request.headers.get("X-Admin-Token")
+    if header_token and header_token in ADMIN_TOKENS:
+        ADMIN_TOKENS.discard(header_token)
     return jsonify({"ok": True})
 
 @app.route("/api/admin/check", methods=["GET"])
@@ -152,7 +190,7 @@ def get_projects():
 
 @app.route("/api/projects", methods=["POST"])
 def add_project():
-    if not session.get("admin"):
+    if not is_admin_authorized():
         return jsonify({"error": "Unauthorized"}), 401
     
     req_data = request.json or {}
@@ -175,7 +213,7 @@ def get_blog_posts():
 
 @app.route("/api/blog", methods=["POST"])
 def add_blog_post():
-    if not session.get("admin"):
+    if not is_admin_authorized():
         return jsonify({"error": "Unauthorized"}), 401
     
     req_data = request.json or {}
@@ -209,7 +247,7 @@ def get_testimonials():
 
 @app.route("/api/testimonials", methods=["POST"])
 def add_testimonial():
-    if not session.get("admin"):
+    if not is_admin_authorized():
         return jsonify({"error": "Unauthorized"}), 401
     
     req_data = request.json or {}
@@ -232,7 +270,7 @@ def get_jobs():
 
 @app.route("/api/jobs", methods=["POST"])
 def add_job():
-    if not session.get("admin"):
+    if not is_admin_authorized():
         return jsonify({"error": "Unauthorized"}), 401
     
     req_data = request.json or {}
@@ -285,7 +323,7 @@ def apply_for_job(job_id):
 
 @app.route("/api/applications", methods=["GET"])
 def get_applications():
-    if not session.get("admin"):
+    if not is_admin_authorized():
         return jsonify({"error": "Unauthorized"}), 401
     
     # Optional filtering
@@ -302,7 +340,7 @@ def get_applications():
 
 @app.route("/api/applications/<int:app_id>/analyze", methods=["GET"])
 def analyze_application(app_id):
-    if not session.get("admin"):
+    if not is_admin_authorized():
         return jsonify({"error": "Unauthorized"}), 401
     
     apps = [a for a in data.get("applications", []) if a["id"] == app_id]
@@ -334,7 +372,7 @@ def suggest_skills():
 # Analytics
 @app.route("/api/analytics", methods=["GET"])
 def get_analytics():
-    if not session.get("admin"):
+    if not is_admin_authorized():
         return jsonify({"error": "Unauthorized"}), 401
     
     analytics = data.get("analytics", {})
@@ -354,7 +392,7 @@ def get_analytics():
 # Admin content management
 @app.route("/api/admin/contacts", methods=["GET"])
 def admin_contacts():
-    if not session.get("admin"):
+    if not is_admin_authorized():
         return jsonify({"error": "Unauthorized"}), 401
     return jsonify({"contacts": data.get("contacts", [])})
 
