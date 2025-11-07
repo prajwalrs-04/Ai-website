@@ -1,0 +1,9 @@
+
+/* Lightweight fallback styles (Tailwind removed to avoid install issues).
+	This keeps the UI usable without Tailwind processing. */
+:root{--bg:#f8fafc;--card:#ffffff;--accent:#2563eb}
+body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial; background:var(--bg); margin:0}
+.container{max-width:900px;margin:24px auto;padding:16px}
+.nav{display:flex;gap:12px;align-items:center}
+.nav a{color:var(--accent);text-decoration:none}
+.card{background:var(--card);padding:16px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,0.06)}
